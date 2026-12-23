@@ -1,2 +1,25 @@
-# tripNote
-여행일정 노트
+# TripNote
+
+여행별 일정과 준비물을 관리하는 Next.js + Supabase 초기 버전입니다.
+
+## 시작하기
+
+1. Node.js 20.9 이상을 준비합니다.
+2. 의존성을 설치합니다: `npm install`
+3. `.env.example`을 `.env.local`로 복사하고 Supabase 프로젝트 URL 및 anon key를 입력합니다.
+4. Supabase SQL Editor 또는 CLI에서 `supabase/migrations/202606120001_initial_schema.sql`을 적용합니다.
+5. Supabase Auth의 이메일 가입을 활성화합니다. 가입 확인 메일을 쓸 경우 Redirect URL에 로컬 주소와 배포 주소의 `/auth/callback`을 허용합니다.
+6. `npm run dev`로 실행합니다.
+
+## 현재 기능
+
+- 이메일/비밀번호 가입 및 로그인, 로그아웃
+- 로그인 사용자별 여행 만들기, 조회, 수정, 삭제
+- 여행별 준비 체크리스트와 장소 추가 및 완료 표시
+- Supabase RLS를 통한 사용자 소유권 분리
+
+## 배포
+
+Vercel 프로젝트에 `NEXT_PUBLIC_SUPABASE_URL`과 `NEXT_PUBLIC_SUPABASE_ANON_KEY`를 환경 변수로 설정합니다. Supabase Auth URL Configuration의 Site URL과 Redirect URLs에도 배포 도메인을 추가합니다. `service_role` 키는 이 앱에 필요하지 않으며 브라우저나 Vercel 공개 환경 변수에 넣지 마세요.
+
+초기 버전은 개인 여행만 지원합니다. 공유 편집은 추후 trip membership 테이블과 RLS 정책을 통해 추가할 수 있습니다.
