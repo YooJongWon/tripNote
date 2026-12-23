@@ -7,7 +7,7 @@
 1. Node.js 20.9 이상을 준비합니다.
 2. 의존성을 설치합니다: `npm install`
 3. `.env.example`을 `.env.local`로 복사하고 Supabase 프로젝트 URL 및 anon key를 입력합니다.
-4. Supabase SQL Editor 또는 CLI에서 `supabase/migrations/202606120001_initial_schema.sql`을 적용합니다.
+4. Supabase SQL Editor 또는 CLI에서 `supabase/migrations/202606120001_initial_schema.sql`을 적용합니다. 이미 초기 스키마를 적용한 경우에는 `supabase/migrations/202606120002_add_place_addresses.sql`도 적용합니다.
 5. Supabase Auth의 이메일 가입을 활성화합니다. 가입 확인 메일을 쓸 경우 Redirect URL에 로컬 주소와 배포 주소의 `/auth/callback`을 허용합니다.
 6. `npm run dev`로 실행합니다.
 
@@ -15,7 +15,8 @@
 
 - 이메일/비밀번호 가입 및 로그인, 로그아웃
 - 로그인 사용자별 여행 만들기, 조회, 수정, 삭제
-- 여행별 준비 체크리스트와 장소 추가 및 완료 표시
+- 여행별 준비 체크리스트, 장소와 날짜별 일정 관리
+- 장소 주소를 입력해 개별 Google Maps 검색과 등록 순서 기준 경로 열기 (Maps Directions URL 사용, 별도 Google API 키 불필요)
 - Supabase RLS를 통한 사용자 소유권 분리
 
 ## 배포

@@ -16,6 +16,7 @@ export type TripItem = {
   kind: "checklist" | "place" | "itinerary";
   title: string;
   detail: string;
+  address: string | null;
   done: boolean;
   item_date: string | null;
 };
