@@ -1,13 +1,15 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CalendarDays, ChevronRight, ClipboardList, Compass, LogOut, MapPin, Plus, X } from "lucide-react";
+import { ArrowRight, CalendarDays, ChevronRight, ClipboardList, Compass, KeyRound, LogOut, MapPin, Plus, X } from "lucide-react";
+import Link from "next/link";
 import Itinerary from "@/components/itinerary";
 import Preparation from "@/components/preparation";
 import SavedPlaces from "@/components/saved-places";
 import TripItemDetailsView from "@/components/trip-item-details-view";
 import TripItemDialog from "@/components/trip-item-dialog";
 import { getEarliestItineraryDate } from "@/lib/itinerary-dates";
+import { PASSWORD_PAGE } from "@/lib/password";
 import { createClient } from "@/lib/supabase/client";
 import {
   getMapLink, getPreparationStatus, getWebUrl, placeCategoryLabels, preparationLabels, readBookingAttachment, readClockTime,
@@ -275,7 +277,7 @@ export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[
       </nav>
       <div className="sidebar-bottom">
         <div className="user-avatar" aria-hidden="true">{email.slice(0, 1).toUpperCase()}</div>
-        <div className="user-meta"><strong>{email.split("@")[0]}</strong><small>내 여행 계정</small></div>
+        <div className="user-meta"><strong>{email.split("@")[0]}</strong><Link className={styles.passwordLink} href={PASSWORD_PAGE}>비밀번호 변경</Link></div>
         <button className="logout-link" type="button" onClick={signOut}>로그아웃</button>
       </div>
     </aside>
@@ -294,9 +296,14 @@ export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[
               <Plus size={15} aria-hidden="true"/> 여행 추가
             </button>
           </> : <span className={styles.mobileBrand}><Compass size={19} aria-hidden="true"/> tripnote</span>}
-          <button className={styles.mobileLogout} type="button" aria-label="로그아웃" title="로그아웃" onClick={signOut}>
-            <LogOut size={17} aria-hidden="true"/>
-          </button>
+          <div className={styles.mobileAccount}>
+            <Link className={styles.mobileLogout} href={PASSWORD_PAGE} aria-label="비밀번호 변경" title="비밀번호 변경">
+              <KeyRound size={16} aria-hidden="true"/>
+            </Link>
+            <button className={styles.mobileLogout} type="button" aria-label="로그아웃" title="로그아웃" onClick={signOut}>
+              <LogOut size={17} aria-hidden="true"/>
+            </button>
+          </div>
         </div>
         {active && <nav className={styles.sectionNav} aria-label="여행 섹션">
           {tripSections.map(({ href, label, icon: Icon }) => <a key={href} href={href}>

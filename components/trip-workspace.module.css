@@ -53,6 +53,12 @@
   white-space: nowrap;
 }
 
+.passwordLink {
+  color: var(--trip-accent);
+  font-size: 10px;
+  text-underline-offset: 2px;
+}
+
 .sidebarAdd:hover,
 .mobileAdd:hover,
 .mobileLogout:hover {
@@ -370,7 +376,9 @@
     padding-inline: 6px;
   }
 
-  .mobileLogout {
+  .mobileAccount {
+    display: flex;
+    gap: 5px;
     grid-column: -2 / -1;
   }
 

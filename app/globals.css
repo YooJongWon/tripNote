@@ -77,6 +77,12 @@ html:has(.trip-item-dialog[open]) { overflow: hidden; }
 .item-modal .remove-qr input { margin: 0; width: 15px; height: 15px; }
 .existing-attachment { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
+.auth-art-copy .auth-art-title { font: 400 42px/1.55 var(--serif); letter-spacing: -1.5px; margin: 17px 0 9px; color: #fff; }
+.auth-heading h1 { font: 400 25px var(--serif); margin: 10px 0 7px; }
+.auth-link-row { display: flex; justify-content: flex-end; margin-top: 12px; }
+.auth-text-link { border: 0; padding: 3px 0; background: none; color: #52735b; font-size: 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.auth-text-link:focus-visible { outline: 2px solid #63866d; outline-offset: 3px; }
+
 @media (max-width: 550px) {
   .itinerary-table thead th:last-child { width: 69px; }
   .itinerary-table thead th, .itinerary-day th, .itinerary-title-button { padding-left: 8px; padding-right: 8px; }
