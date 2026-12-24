@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CalendarDays, Check, Clock3, Download, ExternalLink, MapPin, Pencil, Trash2, X } from "lucide-react";
+import { CalendarDays, Check, Clock3, ExternalLink, MapPin, Pencil, Trash2, X } from "lucide-react";
 import { formatItineraryDate, formatItineraryTime } from "@/lib/itinerary-dates";
 import { getMapLink, getMapSearchUrl, getWebUrl, placeCategoryLabels, preparationLabels, readTripItemDetails, type PreparationStatus } from "@/lib/trip-item-details";
 import type { TripItem } from "@/lib/types";
@@ -19,6 +19,7 @@ type TripItemDetailsViewProps = {
 
 export default function TripItemDetailsView({ item, startDate, action, message, onClose, onEdit, onDelete, onSetStatus }: TripItemDetailsViewProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const deleteButton = useRef<HTMLButtonElement>(null);
   const details = readTripItemDetails(item.detail);
   const isPreparation = item.kind === "checklist";
@@ -73,13 +74,26 @@ export default function TripItemDetailsView({ item, startDate, action, message, 
       </section>}
       {details.attachment && <section className="itinerary-detail-block">
         <h3>첨부 파일</h3>
-        <a className="itinerary-map" href={details.attachment.dataUrl} download={details.attachment.name}>
-          <Download size={15} aria-hidden="true"/>{details.attachment.name}
-        </a>
+        <button className="itinerary-map attachment-preview-trigger" type="button" onClick={() => setPreviewOpen(true)}>
+          {details.attachment.name} · 미리보기
+        </button>
       </section>}
       {!details.qrImage && !details.text && !mapUrl && !sourceUrl && !details.attachment &&
         <p className="subtle-empty">등록한 상세 정보가 없어요.</p>}
     </div>
+
+    {previewOpen && details.attachment && <div className="attachment-preview-backdrop" onMouseDown={event => {
+      if (event.target === event.currentTarget) setPreviewOpen(false);
+    }}>
+      <section className="attachment-preview-dialog" role="dialog" aria-modal="true" aria-label={details.attachment.name + " 미리보기"}>
+        <header><strong>{details.attachment.name}</strong><button type="button" aria-label="미리보기 닫기" onClick={() => setPreviewOpen(false)}><X size={18} aria-hidden="true"/></button></header>
+        <div className="attachment-preview-content">
+          {details.attachment.dataUrl.startsWith("data:application/pdf")
+            ? <iframe title={details.attachment.name} src={details.attachment.dataUrl + "#toolbar=0&navpanes=0"} />
+            : <img src={details.attachment.dataUrl} alt={details.attachment.name} />}
+        </div>
+      </section>
+    </div>}
 
     {message && <p className="item-dialog-error" role="alert">{message}</p>}
     {confirmDelete ? <div className="itinerary-delete-confirm" role="group" aria-label={itemName + " 삭제 확인"}>
