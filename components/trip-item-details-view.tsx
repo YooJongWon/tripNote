@@ -11,13 +11,14 @@ type TripItemDetailsViewProps = {
   startDate: string | null;
   action: "status" | "delete" | null;
   message: string;
+  statusMessage: string;
   onClose: () => void;
   onEdit: () => void;
   onDelete: () => void;
   onSetStatus: (status?: PreparationStatus) => void;
 };
 
-export default function TripItemDetailsView({ item, startDate, action, message, onClose, onEdit, onDelete, onSetStatus }: TripItemDetailsViewProps) {
+export default function TripItemDetailsView({ item, startDate, action, message, statusMessage, onClose, onEdit, onDelete, onSetStatus }: TripItemDetailsViewProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const deleteButton = useRef<HTMLButtonElement>(null);
@@ -96,6 +97,7 @@ export default function TripItemDetailsView({ item, startDate, action, message, 
     </div>}
 
     {message && <p className="item-dialog-error" role="alert">{message}</p>}
+    {statusMessage && <p className="form-message" role="status">{statusMessage}</p>}
     {confirmDelete ? <div className="itinerary-delete-confirm" role="group" aria-label={itemName + " 삭제 확인"}>
       <p>{itemName}{isPlace ? "를" : "을"} 삭제할까요?</p>
       <div className="itinerary-detail-actions">

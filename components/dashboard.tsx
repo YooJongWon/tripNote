@@ -8,14 +8,15 @@ import Preparation from "@/components/preparation";
 import SavedPlaces from "@/components/saved-places";
 import TripItemDetailsView from "@/components/trip-item-details-view";
 import TripItemDialog from "@/components/trip-item-dialog";
+import TripEditor from "@/components/trip-editor";
 import { getEarliestItineraryDate } from "@/lib/itinerary-dates";
 import { PASSWORD_PAGE } from "@/lib/password";
 import { createClient } from "@/lib/supabase/client";
 import {
-  getMapLink, getPreparationStatus, getWebUrl, placeCategoryLabels, preparationLabels, readBookingAttachment, readClockTime,
-  readQrImage, readTripItemDetails, writeTripItemDetails, type PreparationStatus, type TripItemDetails,
+  getMapLink, getPreparationStatus, getWebUrl, parseClockInput, placeCategoryLabels, preparationLabels, readBookingAttachment,
+  readQrImage, readTripItemDetails, summarizeTripItem, writeTripItemDetails, type PreparationStatus, type TripItemDetails,
 } from "@/lib/trip-item-details";
-import type { Trip, TripItem } from "@/lib/types";
+import type { Trip, TripItem, TripItemSummary } from "@/lib/types";
 import styles from "./trip-workspace.module.css";
 
 type ItemDialog =
@@ -28,6 +29,10 @@ const tripSections = [
   { href: "#trip-itinerary", label: "날짜별 일정", icon: CalendarDays },
 ];
 
+const itemFields = "id,trip_id,user_id,kind,title,address,done,item_date";
+const listLoadTimeout = 15000;
+const detailLoadTimeout = 120000;
+
 function outsideTripDates(date: string, trip: Trip): boolean {
   const earliest = getEarliestItineraryDate(trip.start_date);
   return Boolean(date && ((earliest && date < earliest) || (trip.end_date && date > trip.end_date)));
@@ -36,11 +41,14 @@ function outsideTripDates(date: string, trip: Trip): boolean {
 export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[]; email: string }) {
   const [trips, setTrips] = useState(initialTrips);
   const [selected, setSelected] = useState<string | null>(initialTrips[0]?.id ?? null);
-  const [items, setItems] = useState<TripItem[]>([]);
+  const [items, setItems] = useState<TripItemSummary[]>([]);
   const [loadedTripId, setLoadedTripId] = useState<string | null>(null);
+  const [itemsLoadError, setItemsLoadError] = useState("");
   const [itemsReload, setItemsReload] = useState(0);
   const [modal, setModal] = useState(false);
   const [itemDialog, setItemDialog] = useState<ItemDialog | null>(null);
+  const [itemDetails, setItemDetails] = useState<TripItem | null>(null);
+  const [detailReload, setDetailReload] = useState(0);
   const [itemIssue, setItemIssue] = useState("");
   const [itineraryDateFilter, setItineraryDateFilter] = useState<string | null>(null);
   const [itemAction, setItemAction] = useState<"delete" | "status" | null>(null);
@@ -48,10 +56,12 @@ export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[
   const placeAddButton = useRef<HTMLButtonElement>(null);
   const itineraryAddButton = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNoticeState] = useState<{ text: string } | null>(null);
   const active = trips.find(t => t.id === selected) ?? null;
-  const dialogItem = itemDialog && itemDialog.mode !== "create" ? items.find(item => item.id === itemDialog.itemId) : undefined;
-  const itemKind = itemDialog?.mode === "create" ? itemDialog.kind : dialogItem?.kind;
+  const dialogItemId = itemDialog && itemDialog.mode !== "create" ? itemDialog.itemId : null;
+  const dialogSummary = items.find(item => item.id === dialogItemId);
+  const dialogItem = itemDetails?.id === dialogItemId ? itemDetails : null;
+  const itemKind = itemDialog?.mode === "create" ? itemDialog.kind : dialogSummary?.kind;
   const editingItem = itemDialog?.mode === "edit" ? dialogItem : undefined;
   const existingDetails = useMemo(() => editingItem ? readTripItemDetails(editingItem.detail) : null, [editingItem]);
   const editingDate = editingItem?.item_date;
@@ -59,6 +69,16 @@ export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[
   const minItemDate = earliest && editingDate && editingDate < earliest ? editingDate : earliest;
   const maxItemDate = active?.end_date && editingDate && editingDate > active.end_date ? editingDate : active?.end_date;
   const [supabase] = useState(createClient);
+
+  function setNotice(message: string) {
+    setNoticeState(message ? { text: message } : null);
+  }
+
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = window.setTimeout(() => setNoticeState(null), 4200);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
 
   async function createTrip(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); const fd = new FormData(e.currentTarget);
@@ -74,6 +94,7 @@ export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[
     setNotice("");
     const tripId = trip?.id ?? null;
     setLoadedTripId(null);
+    setItemsLoadError("");
     if (tripId === selected) {
       setItemsReload(version => version + 1);
     } else {
@@ -87,16 +108,22 @@ export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[
     }
     window.scrollTo(0, 0);
   }
-  async function saveTrip(patch: Partial<Trip>) {
-    if (!active) return;
-    const startDate = patch.start_date === undefined ? active.start_date : patch.start_date;
-    const endDate = patch.end_date === undefined ? active.end_date : patch.end_date;
-    if (startDate && endDate && endDate < startDate) { setNotice("돌아오는 날은 출발일보다 빠를 수 없어요."); return; }
-    const { data, error } = await supabase.from("trips").update(patch).eq("id", active.id).select().single();
-    if (error) setNotice(error.message); else { setTrips(prev=>prev.map(t=>t.id===data.id?data:t)); setNotice("변경사항을 저장했어요."); }
+  async function saveTrip(patch: Pick<Trip, "title" | "destination" | "start_date" | "end_date" | "note">) {
+    if (!active) return false;
+    try {
+      const { data, error } = await supabase.from("trips").update(patch).eq("id", active.id).select().single();
+      if (error || !data) return false;
+      setTrips(prev => prev.map(trip => trip.id === data.id ? data : trip));
+      setNotice("변경사항을 저장했어요.");
+      return true;
+    } catch {
+      return false;
+    }
   }
   function showItemDialog(next: ItemDialog | null) {
+    setNotice("");
     setItemIssue("");
+    if (!next) setItemDetails(null);
     setItemDialog(next);
   }
 
@@ -106,6 +133,7 @@ export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[
   }
 
   function viewItem(itemId: string) {
+    setItemDetails(null);
     showItemDialog({ mode: "view", itemId });
   }
 
@@ -141,8 +169,13 @@ export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[
       const details: TripItemDetails = { ...existingDetails, text: String(fd.get("detail") ?? "").trim() };
       let done = editingItem?.done ?? false;
       if (itemKind === "itinerary") {
-        details.startTime = readClockTime(fd.get("start_time"));
-        details.endTime = readClockTime(fd.get("end_time"));
+        const startTime = String(fd.get("start_time") ?? "").trim();
+        const endTime = String(fd.get("end_time") ?? "").trim();
+        details.startTime = parseClockInput(startTime);
+        details.endTime = parseClockInput(endTime);
+        if ((startTime && !details.startTime) || (endTime && !details.endTime)) {
+          throw new Error("시간은 0930 또는 09:30처럼 24시간제로 입력해 주세요.");
+        }
         if (details.endTime && !details.startTime) throw new Error("종료 시간을 입력하려면 시작 시간도 선택해 주세요.");
         const file = fd.get("qr_image");
         if (fd.has("remove_qr")) details.qrImage = undefined;
@@ -167,18 +200,20 @@ export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[
       const request = editingItem
         ? table.update(row).eq("id", editingItem.id).eq("trip_id", active.id).eq("kind", itemKind)
         : table.insert({ ...row, trip_id: active.id, kind: itemKind });
-      const { data, error } = await request.select().single();
+      const { data, error } = await request.select(itemFields + ",detail").single<TripItem>();
       if (error) {
         setItemIssue(error.message);
         return;
       }
 
-      setItems(prev => editingItem ? prev.map(item => item.id === data.id ? data : item) : [...prev, data]);
+      const summary = summarizeTripItem(data);
+      setItems(prev => editingItem ? prev.map(item => item.id === data.id ? summary : item) : [...prev, summary]);
       if (itemKind === "itinerary") {
         setItineraryDateFilter(date => date === null ? null : data.item_date ?? "");
       }
       if (editingItem) {
-        viewItem(data.id);
+        setItemDetails(data);
+        showItemDialog({ mode: "view", itemId: data.id });
       } else {
         showItemDialog(null);
         setNotice(itemKind === "itinerary" ? "일정을 저장했어요." : itemKind === "place" ? "장소와 주소를 저장했어요." : "항목을 저장했어요.");
@@ -213,6 +248,7 @@ export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[
 
   async function setItemStatus(item: TripItem, status?: PreparationStatus) {
     if (itemAction) return;
+    setNotice("");
     setItemIssue("");
     setItemAction("status");
     try {
@@ -224,9 +260,14 @@ export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[
         }),
       } : { done: !item.done };
       const { data, error } = await supabase.from("trip_items").update(patch)
-        .eq("id", item.id).eq("trip_id", item.trip_id).eq("kind", item.kind).select().single();
+        .eq("id", item.id).eq("trip_id", item.trip_id).eq("kind", item.kind).select(itemFields + ",detail").single<TripItem>();
       if (error) setItemIssue(error.message);
-      else setItems(prev => prev.map(existing => existing.id === data.id ? data : existing));
+      else {
+        setItemDetails(data);
+        const summary = summarizeTripItem(data);
+        setItems(prev => prev.map(existing => existing.id === data.id ? summary : existing));
+        setNotice("상태를 저장했어요.");
+      }
     } catch {
       setItemIssue("상태를 변경하지 못했어요.");
     } finally {
@@ -245,16 +286,32 @@ export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[
   const itemAddButton = itemKind === "checklist" ? preparationAddButton : itemKind === "place" ? placeAddButton : itineraryAddButton;
   useEffect(() => {
     if (!selected) return;
-    let cancelled = false;
-    supabase.from("trip_items").select("*").eq("trip_id", selected).order("created_at")
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(listLoadTimeout)]);
+    supabase.from("trip_items").select(itemFields + ",list_metadata").eq("trip_id", selected).order("created_at")
+      .abortSignal(signal).returns<TripItemSummary[]>()
       .then(({ data, error }) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setItems(data ?? []);
         setLoadedTripId(selected);
-        if (error) setNotice(error.message);
+        if (error) setItemsLoadError("여행 항목을 불러오지 못했어요. 다시 시도해 주세요.");
       });
-    return () => { cancelled = true; };
+    return () => controller.abort();
   }, [selected, itemsReload, supabase]);
+
+  useEffect(() => {
+    if (!dialogItemId || !selected) return;
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(detailLoadTimeout)]);
+    supabase.from("trip_items").select(itemFields + ",detail").eq("id", dialogItemId).eq("trip_id", selected)
+      .abortSignal(signal).single<TripItem>()
+      .then(({ data, error }) => {
+        if (controller.signal.aborted) return;
+        if (error) setItemIssue("상세 정보를 불러오지 못했어요.");
+        else setItemDetails(data);
+      });
+    return () => controller.abort();
+  }, [dialogItemId, detailReload, selected, supabase]);
   return <div className={"dashboard-shell " + styles.shell}>
     <aside className={"sidebar " + styles.sidebar}>
       <div className="brand"><span className="brand-icon"><Compass size={19} aria-hidden="true"/></span> tripnote</div>
@@ -305,7 +362,7 @@ export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[
             </button>
           </div>
         </div>
-        {active && <nav className={styles.sectionNav} aria-label="여행 섹션">
+        {active && !itemsLoadError && <nav className={styles.sectionNav} aria-label="여행 섹션">
           {tripSections.map(({ href, label, icon: Icon }) => <a key={href} href={href}>
             <Icon size={15} aria-hidden="true"/>{label}
           </a>)}
@@ -332,22 +389,12 @@ export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[
             </p>
           </header>
 
-          <details className={styles.management}>
-            <summary>여행 정보 편집</summary>
-            <div className={styles.managementBody}>
-              <div className="trip-editor">
-                <label>여행 이름<input value={active.title} onChange={e => setTrips(prev => prev.map(t => t.id === active.id ? { ...t, title: e.target.value } : t))} onBlur={e => saveTrip({ title: e.target.value })}/></label>
-                <label>목적지<input value={active.destination} onChange={e => setTrips(prev => prev.map(t => t.id === active.id ? { ...t, destination: e.target.value } : t))} onBlur={e => saveTrip({ destination: e.target.value })}/></label>
-                <label>출발일<input type="date" max={active.end_date ?? undefined} value={active.start_date ?? ""} onChange={e => saveTrip({ start_date: e.target.value || null })}/></label>
-                <label>돌아오는 날<input type="date" min={active.start_date ?? undefined} value={active.end_date ?? ""} onChange={e => saveTrip({ end_date: e.target.value || null })}/></label>
-                <label className="wide-label">여행 메모<textarea rows={3} value={active.note ?? ""} placeholder="여행에 필요한 내용을 적어보세요" onChange={e => setTrips(prev => prev.map(t => t.id === active.id ? { ...t, note: e.target.value } : t))} onBlur={e => saveTrip({ note: e.target.value })}/></label>
-              </div>
-              <button className={"text-danger " + styles.removeTrip} type="button" onClick={removeTrip}>
-                <X size={15} aria-hidden="true"/> 여행 삭제
-              </button>
-            </div>
-          </details>
+          <TripEditor trip={active} onSave={saveTrip} onDelete={removeTrip}/>
 
+          {itemsLoadError ? <div className="detail-section">
+            <p className="item-dialog-error" role="alert">{itemsLoadError}</p>
+            <button className="outline-button" type="button" onClick={() => openTrip(active)}>다시 시도</button>
+          </div> : <>
           <section className={styles.preparations} aria-labelledby="trip-preparations-title">
             <h2 className={styles.sectionTitle} id="trip-preparations-title">준비물</h2>
             <div className={styles.preparationGrid}>
@@ -361,6 +408,7 @@ export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[
           <Itinerary items={items} startDate={active.start_date} loading={itemsLoading}
             dateFilter={itineraryDateFilter} onDateFilter={setItineraryDateFilter}
             addButtonRef={itineraryAddButton} onAdd={addItinerary} onView={viewItem}/>
+          </>}
         </article> : <section className={styles.empty}>
           <h1>첫 여행을 만들어 볼까요?</h1>
           <p>목적지와 날짜를 입력하고 준비물과 일정을 기록하세요.</p>
@@ -373,10 +421,22 @@ export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[
   {modal&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(false)}}><form role="dialog" aria-modal="true" aria-labelledby="new-trip-title" className="trip-modal" onSubmit={createTrip}><button type="button" className="modal-close" aria-label="닫기" onClick={()=>setModal(false)}><X size={18}/></button><div className="modal-icon">✈</div><span className="eyebrow">NEW JOURNEY</span><h2 id="new-trip-title">어디로 떠나볼까요?</h2><p>여행의 기본 정보를 입력하면 나만의 노트가 만들어져요.</p><label>여행 이름<input name="title" required placeholder="예: 홍콩의 주말"/></label><label>목적지<input name="destination" placeholder="예: 홍콩"/></label><div className="date-fields"><label>출발일<input name="start_date" type="date"/></label><label>돌아오는 날<input name="end_date" type="date"/></label></div><button className="primary-button" disabled={busy}>{busy?"만드는 중…":"여행 노트 만들기"}<ArrowRight size={17}/></button></form></div>}
   {itemDialog && itemKind && <TripItemDialog locked={busy || itemAction !== null}
     onDismiss={dismissItemDialog} fallbackFocus={itemAddButton}>
-    {itemDialog.mode === "view" && dialogItem
-      ? <TripItemDetailsView item={dialogItem} startDate={active?.start_date ?? null} action={itemAction} message={itemIssue}
+    {itemDialog.mode === "view"
+      ? dialogItem ? <TripItemDetailsView item={dialogItem} startDate={active?.start_date ?? null} action={itemAction} message={itemIssue}
+        statusMessage={notice?.text ?? ""}
         onClose={dismissItemDialog} onEdit={() => showItemDialog({ mode: "edit", itemId: dialogItem.id })}
         onDelete={() => removeItem(dialogItem)} onSetStatus={status => setItemStatus(dialogItem, status)}/>
+        : <div className="trip-modal itinerary-detail">
+          <button className="modal-close" type="button" aria-label="상세 닫기" onClick={dismissItemDialog}><X size={18}/></button>
+          <h2 id="item-dialog-title">{dialogSummary?.title}</h2>
+          {itemIssue ? <>
+            <p className="item-dialog-error" role="alert">{itemIssue}</p>
+            <button className="outline-button" type="button" onClick={() => {
+              setItemIssue("");
+              setDetailReload(version => version + 1);
+            }}>다시 시도</button>
+          </> : <p role="status">상세 정보를 불러오는 중이에요.</p>}
+        </div>
       : <form className="trip-modal item-modal" onSubmit={saveItem}>
         <button type="button" className="modal-close" aria-label={editingItem ? "수정 취소" : "닫기"} disabled={busy} onClick={dismissItemDialog}><X size={18}/></button>
         <h2 id="item-dialog-title">{(itemKind === "place" ? "장소" : itemKind === "itinerary" ? "일정" : "준비 항목") + (editingItem ? " 수정" : " 추가")}</h2>
@@ -392,8 +452,8 @@ export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[
             {active?.start_date && <small className="field-hint">출발 전날을 선택하면 0일차에 표시돼요.</small>}
           </label>
           <div className="date-fields">
-            <label>시작 시간 <input name="start_time" type="time" defaultValue={existingDetails?.startTime}/></label>
-            <label>종료 시간 <input name="end_time" type="time" defaultValue={existingDetails?.endTime}/></label>
+            <label>시작 시간 <input name="start_time" inputMode="numeric" maxLength={5} placeholder="09:30 또는 0930" defaultValue={existingDetails?.startTime}/></label>
+            <label>종료 시간 <input name="end_time" inputMode="numeric" maxLength={5} placeholder="14:00 또는 1400" defaultValue={existingDetails?.endTime}/></label>
           </div>
         </>}
         {itemKind === "place" && <label>분류
@@ -436,6 +496,8 @@ export default function Dashboard({ initialTrips, email }: { initialTrips: Trip[
         <button className="primary-button" disabled={busy}>{busy ? "저장 중…" : "저장하기"}<ArrowRight size={17}/></button>
       </form>}
   </TripItemDialog>}
-  {notice&&<div className="toast" role="status" onClick={()=>setNotice("")}>{notice}<button aria-label="알림 닫기"><X size={14}/></button></div>}
+  {notice && itemDialog?.mode !== "view" && <div className="toast">
+    <span role="status">{notice.text}</span><button type="button" aria-label="알림 닫기" onClick={() => setNotice("")}><X size={14}/></button>
+  </div>}
   </div>;
 }

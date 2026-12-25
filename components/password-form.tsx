@@ -44,11 +44,11 @@ export default function PasswordForm({ userId, mode }: { userId: string; mode: P
       {!saved && <p>{recovering ? "새 비밀번호를 입력해 주세요." : "현재 비밀번호를 확인하고 새 비밀번호를 저장하세요."}</p>}
     </div>
     {saved ? <p className="form-message" role="status">비밀번호를 변경했어요.</p> : <>
-      <form className="auth-form" onSubmit={submit}>
-        {!recovering && <label>현재 비밀번호<input name="currentPassword" type="password" autoComplete="current-password" required/></label>}
+      <form className="auth-form" onSubmit={submit} onChange={() => setError("")}>
+        {!recovering && <label>현재 비밀번호<input name="currentPassword" type="password" autoComplete="current-password" disabled={busy} required/></label>}
         <label>새 비밀번호<input name="password" type="password" autoComplete="new-password" minLength={NEW_PASSWORD_MIN_LENGTH}
-          placeholder={NEW_PASSWORD_MIN_LENGTH + "자 이상 입력"} required/></label>
-        <label>새 비밀번호 확인<input name="confirmation" type="password" autoComplete="new-password" minLength={NEW_PASSWORD_MIN_LENGTH} required/></label>
+          placeholder={NEW_PASSWORD_MIN_LENGTH + "자 이상 입력"} disabled={busy} required/></label>
+        <label>새 비밀번호 확인<input name="confirmation" type="password" autoComplete="new-password" minLength={NEW_PASSWORD_MIN_LENGTH} disabled={busy} required/></label>
         <button className="primary-button" disabled={busy}>{busy ? "저장 중…" : "비밀번호 저장"}<ArrowRight size={17}/></button>
       </form>
       {error && <p className="form-message" role="alert">{error}</p>}

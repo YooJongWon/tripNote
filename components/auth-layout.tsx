@@ -6,7 +6,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
     <section className="auth-art">
       <div className="brand"><span className="brand-icon"><Map size={20}/></span> tripnote</div>
       <div className="auth-art-copy"><span className="eyebrow light"><Sparkles size={14}/> YOUR NEXT CHAPTER</span><p className="auth-art-title">여행의 모든 순간을<br/>한 페이지에.</p><p>준비부터 마지막 날까지, 여행의 조각들을<br/>나만의 노트에 담아보세요.</p></div>
-      <div className="art-card"><div className="art-card-top"><span>✈</span><span>UPCOMING TRIP</span></div><strong>홍콩의 주말</strong><div className="art-card-bottom">1.14 — 1.17 <span>🇭🇰</span></div><div className="art-squiggle"/></div>
+      <div className="art-card"><div className="art-card-top"><span>✈</span><span>예시 여행</span></div><strong>봄 기차 여행</strong><div className="art-card-bottom">4.10 — 4.12</div><div className="art-squiggle"/></div>
       <span className="art-caption">Make room for a little wonder.</span>
     </section>
     <section className="auth-panel">

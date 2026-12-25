@@ -12,6 +12,15 @@ const headings = {
   forgot: { title: "비밀번호 찾기", description: "가입한 이메일로 재설정 링크를 요청하세요.", action: "재설정 링크 보내기" },
 };
 
+function authErrorMessage({ code, status, message }: { code?: string; status?: number; message: string }) {
+  if (code === "invalid_credentials" || message === "Invalid login credentials") return "이메일 또는 비밀번호가 올바르지 않아요.";
+  if (code === "email_not_confirmed") return "인증 메일의 링크를 먼저 열어 주세요.";
+  if (code === "user_already_exists" || code === "email_exists") return "이미 등록된 이메일이에요. 로그인하거나 비밀번호를 찾아 주세요.";
+  if (code === "weak_password") return "더 강력한 비밀번호를 사용해 주세요.";
+  if (status === 429) return "요청이 너무 많아요. 잠시 후 다시 시도해 주세요.";
+  return "인증 요청을 완료하지 못했어요. 입력을 확인하고 다시 시도해 주세요.";
+}
+
 export default function AuthForm({ initialMessage }: { initialMessage: string }) {
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
@@ -52,7 +61,7 @@ export default function AuthForm({ initialMessage }: { initialMessage: string })
       const result = mode === "login"
         ? await supabase.auth.signInWithPassword({ email: address, password })
         : await supabase.auth.signUp({ email: address, password, options: { emailRedirectTo: redirectTo } });
-      if (result.error) setMessage(result.error.message);
+      if (result.error) setMessage(authErrorMessage(result.error));
       else if (mode === "signup" && !result.data.session) setMessage("가입 확인 메일을 보냈습니다. 메일의 링크를 눌러 가입을 완료해 주세요.");
       else window.location.assign("/");
     } catch {
@@ -65,11 +74,11 @@ export default function AuthForm({ initialMessage }: { initialMessage: string })
   return <>
     <div className="auth-heading"><h1>{title}</h1><p>{description}</p></div>
     <form onSubmit={submit} className="auth-form">
-      <label>이메일<input required type="email" autoComplete="email" placeholder="hello@example.com"
-        value={email} onChange={event => setEmail(event.target.value)}/></label>
+      <label>이메일<input required type="email" autoComplete="email" placeholder="hello@example.com" disabled={busy}
+        value={email} onChange={event => { setEmail(event.target.value); setMessage(""); }}/></label>
       {mode !== "forgot" && <label>비밀번호<input required minLength={6} type="password"
-        autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder="6자 이상 입력"
-        value={password} onChange={event => setPassword(event.target.value)}/></label>}
+        autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder="6자 이상 입력" disabled={busy}
+        value={password} onChange={event => { setPassword(event.target.value); setMessage(""); }}/></label>}
       <button className="primary-button" disabled={busy}>{busy ? "잠시만요…" : action}<ArrowRight size={17}/></button>
     </form>
     {message && <p className="form-message" role="status">{message}</p>}

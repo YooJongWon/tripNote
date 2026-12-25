@@ -7,7 +7,7 @@
 1. Node.js 20.9 이상을 준비합니다.
 2. 의존성을 설치합니다: `npm install`
 3. `.env.example`을 `.env.local`로 복사하고 Supabase 프로젝트 URL 및 anon key를 입력합니다.
-4. Supabase SQL Editor 또는 CLI에서 `supabase/migrations/202606120001_initial_schema.sql`을 적용합니다. 이미 초기 스키마를 적용한 경우에는 `supabase/migrations/202606120002_add_place_addresses.sql`도 적용합니다.
+4. Supabase SQL Editor 또는 CLI에서 `supabase/migrations`의 SQL을 파일명 순으로 적용합니다. 이미 초기 스키마와 주소 마이그레이션을 적용한 프로젝트는 목록 조회를 최적화하는 `202606120003_add_trip_item_list_metadata.sql`을 먼저 적용한 뒤 앱을 배포합니다. 기존 메모와 첨부 파일은 상세 화면에서 열 수 있습니다.
 5. Supabase Auth의 이메일 가입을 활성화합니다. 가입 확인과 비밀번호 재설정 이메일을 위해 **Authentication → URL Configuration → Redirect URLs**에 실제 로컬 주소와 배포 주소의 `/auth/callback`을 각각 등록합니다. 예를 들어 로컬 주소가 `http://127.0.0.1:3000`이면 `http://127.0.0.1:3000/auth/callback`을 등록합니다.
 6. `npm run dev`로 실행합니다.
 

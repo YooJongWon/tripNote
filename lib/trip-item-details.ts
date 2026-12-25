@@ -1,4 +1,4 @@
-import type { TripItem } from "./types";
+import type { TripItem, TripItemSummary } from "./types";
 
 const DETAILS_PREFIX = "tripnote:item-details:v1\n";
 const LEGACY_PREFIX = "tripnote:itinerary-memo:v1\n";
@@ -26,6 +26,11 @@ export type TripItemDetails = {
 
 export function readClockTime(value: unknown): string | undefined {
   return typeof value === "string" && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(value) ? value : undefined;
+}
+
+export function parseClockInput(value: string): string | undefined {
+  const parts = /^(\d{1,2}):?(\d{2})$/.exec(value);
+  return parts ? readClockTime(parts[1].padStart(2, "0") + ":" + parts[2]) : undefined;
 }
 
 export function readTripItemDetails(detail: string): TripItemDetails {
@@ -63,6 +68,11 @@ export function writeTripItemDetails(details: TripItemDetails): string {
 export function getPreparationStatus(item: Pick<TripItem, "done" | "detail">): PreparationStatus {
   if (item.done) return "done";
   return readTripItemDetails(item.detail).preparationStatus ?? "todo";
+}
+
+export function summarizeTripItem({ detail, ...item }: TripItem): TripItemSummary {
+  const { startTime, endTime, preparationStatus, placeCategory, attachment } = readTripItemDetails(detail);
+  return { ...item, list_metadata: { startTime, endTime, preparationStatus, placeCategory, hasAttachment: Boolean(attachment) } };
 }
 
 async function readItemFile(file: File, allowPDF: boolean): Promise<Attachment> {

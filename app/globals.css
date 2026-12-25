@@ -76,6 +76,12 @@ html:has(.trip-item-dialog[open]) { overflow: hidden; }
 .item-modal .remove-qr { flex-direction: row; align-items: center; }
 .item-modal .remove-qr input { margin: 0; width: 15px; height: 15px; }
 .existing-attachment { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.trip-edit-date { min-width: 0; }
+.trip-edit-date input[type="date"] { width: 100%; min-width: 0; }
+.trip-editor .trip-clear-date { flex-direction: row; align-items: center; margin-top: 6px; }
+.trip-editor .trip-clear-date input { margin: 0; }
+.trip-editor-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; gap: 8px; }
+.trip-editor .item-dialog-error { margin: 0; color: #873e37; }
 
 .auth-art-copy .auth-art-title { font: 400 42px/1.55 var(--serif); letter-spacing: -1.5px; margin: 17px 0 9px; color: #fff; }
 .auth-heading h1 { font: 400 25px var(--serif); margin: 10px 0 7px; }

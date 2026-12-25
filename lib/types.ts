@@ -20,3 +20,13 @@ export type TripItem = {
   done: boolean;
   item_date: string | null;
 };
+
+export type TripItemSummary = Omit<TripItem, "detail"> & {
+  list_metadata: {
+    startTime?: string;
+    endTime?: string;
+    preparationStatus?: "in_progress";
+    placeCategory?: "food" | "sightseeing";
+    hasAttachment?: boolean;
+  };
+};

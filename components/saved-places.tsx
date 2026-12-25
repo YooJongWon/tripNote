@@ -2,14 +2,14 @@
 
 import type { RefObject } from "react";
 import { ChevronRight, MapPin, Plus, Route } from "lucide-react";
-import { placeCategoryLabels, readTripItemDetails } from "@/lib/trip-item-details";
-import type { TripItem } from "@/lib/types";
+import { placeCategoryLabels } from "@/lib/trip-item-details";
+import type { TripItemSummary } from "@/lib/types";
 import styles from "./trip-item-lists.module.css";
 
 const placeCategories = ["food", "sightseeing", "uncategorized"] as const;
 
 type SavedPlacesProps = {
-  items: TripItem[];
+  items: TripItemSummary[];
   loading: boolean;
   routeUrl: string | null;
   addButtonRef: RefObject<HTMLButtonElement | null>;
@@ -18,9 +18,9 @@ type SavedPlacesProps = {
 };
 
 export default function SavedPlaces({ items, loading, routeUrl, addButtonRef, onAdd, onView }: SavedPlacesProps) {
-  const groups: Record<(typeof placeCategories)[number], TripItem[]> = { food: [], sightseeing: [], uncategorized: [] };
+  const groups: Record<(typeof placeCategories)[number], TripItemSummary[]> = { food: [], sightseeing: [], uncategorized: [] };
   for (const item of items) {
-    const category = readTripItemDetails(item.detail).placeCategory ?? "uncategorized";
+    const category = item.list_metadata.placeCategory ?? "uncategorized";
     groups[category].push(item);
   }
 

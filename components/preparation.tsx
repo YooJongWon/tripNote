@@ -2,12 +2,12 @@
 
 import type { RefObject } from "react";
 import { ChevronRight, ClipboardList, Link2, Paperclip, Plus } from "lucide-react";
-import { getPreparationStatus, getWebUrl, preparationLabels, readTripItemDetails } from "@/lib/trip-item-details";
-import type { TripItem } from "@/lib/types";
+import { getWebUrl, preparationLabels } from "@/lib/trip-item-details";
+import type { TripItemSummary } from "@/lib/types";
 import styles from "./trip-item-lists.module.css";
 
 type PreparationProps = {
-  items: TripItem[];
+  items: TripItemSummary[];
   loading: boolean;
   addButtonRef: RefObject<HTMLButtonElement | null>;
   onAdd: () => void;
@@ -45,8 +45,8 @@ export default function Preparation({ items, loading, addButtonRef, onAdd, onVie
             <th scope="col" className={styles.assetsColumn}>자료</th>
           </tr></thead>
           <tbody>{items.map(item => {
-            const status = getPreparationStatus(item);
-            const { attachment } = readTripItemDetails(item.detail);
+            const status = item.done ? "done" : item.list_metadata.preparationStatus ?? "todo";
+            const { hasAttachment } = item.list_metadata;
             const hasSource = Boolean(item.address && getWebUrl(item.address));
 
             return <tr key={item.id} className={styles.row} onClick={event => {
@@ -58,8 +58,8 @@ export default function Preparation({ items, loading, addButtonRef, onAdd, onVie
               <td><span className={styles.rowEnd}>
                 <span className={styles.indicators}>
                   {hasSource && <span role="img" aria-label="출처 링크" title="출처 링크"><Link2 size={14} aria-hidden="true"/></span>}
-                  {attachment && <span role="img" aria-label="첨부 파일" title="첨부 파일"><Paperclip size={14} aria-hidden="true"/></span>}
-                  {!hasSource && !attachment && <span role="img" aria-label="자료 없음">—</span>}
+                  {hasAttachment && <span role="img" aria-label="첨부 파일" title="첨부 파일"><Paperclip size={14} aria-hidden="true"/></span>}
+                  {!hasSource && !hasAttachment && <span role="img" aria-label="자료 없음">—</span>}
                 </span>
                 <ChevronRight size={15} aria-hidden="true"/>
               </span></td>

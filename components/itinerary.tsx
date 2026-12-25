@@ -3,17 +3,16 @@
 import { useEffect, useMemo, type RefObject } from "react";
 import { CalendarDays, Check, ChevronRight, Plus } from "lucide-react";
 import { formatItineraryDate, formatItineraryTime } from "@/lib/itinerary-dates";
-import { readTripItemDetails } from "@/lib/trip-item-details";
-import type { TripItem } from "@/lib/types";
+import type { TripItemSummary } from "@/lib/types";
 
 type ScheduledItem = {
-  item: TripItem;
+  item: TripItemSummary;
   startTime?: string;
   endTime?: string;
 };
 
 type ItineraryProps = {
-  items: TripItem[];
+  items: TripItemSummary[];
   startDate: string | null;
   loading: boolean;
   dateFilter: string | null;
@@ -29,7 +28,7 @@ export default function Itinerary({ items, startDate, loading, dateFilter, onDat
     for (const item of items) {
       if (item.kind !== "itinerary") continue;
       const date = item.item_date ?? "";
-      const { startTime, endTime } = readTripItemDetails(item.detail);
+      const { startTime, endTime } = item.list_metadata;
       const day = days.get(date) ?? [];
       day.push({ item, startTime, endTime });
       days.set(date, day);
